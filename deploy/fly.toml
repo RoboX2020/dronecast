@@ -1,0 +1,22 @@
+# Deploy: fly launch --config deploy/fly.toml (free allowance; Fly asks for a
+# card on file even if you stay on the free allowance).
+app = "dronecast"
+primary_region = "phx"
+
+[build]
+  dockerfile = "deploy/Dockerfile"
+
+[[services]]
+  internal_port = 8080
+  protocol = "tcp"
+  [[services.ports]]
+    port = 443
+    handlers = ["tls", "http"]
+
+# RTMP ingest needs a raw TCP port, which on Fly means a dedicated IPv4 or
+# the anycast shared IP with a tcp service:
+[[services]]
+  internal_port = 1935
+  protocol = "tcp"
+  [[services.ports]]
+    port = 1935

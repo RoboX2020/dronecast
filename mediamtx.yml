@@ -1,0 +1,30 @@
+# Dronecast MediaMTX config.
+# Ingest:  RTMP  on :1935  (broadcasters publish to rtmp://<host>:1935/live/<name>?key=<key>)
+# Playback: HLS  on :8888  (proxied by server.mjs)
+#           WebRTC on :8889 (low-latency option)
+# Publishing is gated by the external auth hook in server.mjs (stream keys).
+
+logLevel: info
+
+authMethod: http
+authHTTPAddress: http://127.0.0.1:${DRONECAST_PORT}/api/auth
+
+api: yes
+apiAddress: 127.0.0.1:9997
+
+rtmp: yes
+rtmpAddress: :1935
+
+hls: yes
+hlsAddress: :8888
+hlsAlwaysRemux: yes
+hlsVariant: mpegts
+hlsSegmentCount: 7
+hlsSegmentDuration: 1s
+hlsPartDuration: 200ms
+
+webrtc: yes
+webrtcAddress: :8889
+
+paths:
+  all:

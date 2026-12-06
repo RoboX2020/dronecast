@@ -1,0 +1,5 @@
+data/
+.mediamtx.rendered.yml
+mediamtx
+auto.crt
+auto.key

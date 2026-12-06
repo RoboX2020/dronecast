@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Start streaming - Dronecast</title>
+<style>
+  :root { color-scheme: dark; }
+  * { margin: 0; box-sizing: border-box; }
+  body { background: #0d1117; color: #e6edf3; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; min-height: 100vh; padding: 24px 16px 48px; }
+  .wrap { max-width: 560px; margin: 0 auto; }
+  a { color: #58a6ff; }
+  h1 { font-size: 1.3rem; margin-bottom: 6px; }
+  .sub { color: #8b949e; font-size: 0.92rem; margin-bottom: 24px; }
+  label { display: block; font-size: 0.85rem; color: #8b949e; margin: 16px 0 6px; }
+  input { width: 100%; background: #161b22; border: 1px solid #30363d; color: #e6edf3; border-radius: 8px; padding: 10px 12px; font-size: 1rem; }
+  input:focus { outline: none; border-color: #58a6ff; }
+  button { margin-top: 20px; width: 100%; background: #238636; color: #fff; border: 0; border-radius: 8px; padding: 11px; font-size: 1rem; font-weight: 600; cursor: pointer; }
+  button:hover { background: #2ea043; }
+  #err { color: #f85149; font-size: 0.88rem; margin-top: 12px; }
+  #result { display: none; margin-top: 8px; }
+  .box { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 14px; margin-top: 14px; }
+  .box .k { font-size: 0.78rem; color: #8b949e; margin-bottom: 5px; }
+  .box code { display: block; word-break: break-all; font-size: 0.92rem; color: #7ee787; }
+  .warn { font-size: 0.82rem; color: #d29922; margin-top: 14px; line-height: 1.5; }
+  ol { color: #8b949e; font-size: 0.92rem; line-height: 1.8; padding-left: 20px; margin-top: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Start streaming</h1>
+  <p class="sub">Claim a name for your stream. You get one RTMP address to paste into your drone app.</p>
+
+  <form id="f">
+    <label for="name">Stream name (lowercase, shown in the URL)</label>
+    <input id="name" name="name" placeholder="phx-sunset-flight" pattern="[a-z0-9][a-z0-9-]{1,31}" required />
+    <label for="title">Title (optional, shown on the home page)</label>
+    <input id="title" name="title" placeholder="Sunset flight over the park" maxlength="80" />
+    <button type="submit">Create my stream</button>
+    <div id="err"></div>
+  </form>
+
+  <div id="result">
+    <div class="box">
+      <div class="k">Your RTMP address (paste this in your drone/streaming app)</div>
+      <code id="rtmp"></code>
+    </div>
+    <div class="box">
+      <div class="k">Your public watch link (share this with viewers)</div>
+      <code id="watch"></code>
+    </div>
+    <p class="warn">Save the RTMP address now. The key in it is shown only once; anyone with it can publish to your stream name.</p>
+    <ol>
+      <li>Keep this page's RTMP address somewhere safe.</li>
+      <li>In DJI Fly: Settings -&gt; Transmission -&gt; Livestreaming -&gt; RTMP, paste the address. In Larix / OBS / the Tello relay, use it as the stream target.</li>
+      <li>Start streaming. Your stream appears on the <a href="/">home page</a> within seconds.</li>
+    </ol>
+  </div>
+</div>
+<script>
+  const f = document.getElementById("f");
+  const err = document.getElementById("err");
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    err.textContent = "";
+    const name = document.getElementById("name").value.trim().toLowerCase();
+    const title = document.getElementById("title").value.trim();
+    const r = await fetch("/api/streams", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name, title }),
+    });
+    const data = await r.json();
+    if (!r.ok) { err.textContent = data.error || "something went wrong"; return; }
+    document.getElementById("rtmp").textContent = data.rtmpUrl;
+    document.getElementById("watch").textContent = location.origin + data.watchPath;
+    f.style.display = "none";
+    document.getElementById("result").style.display = "block";
+  });
+</script>
+</body>
+</html>

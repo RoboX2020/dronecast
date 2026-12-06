@@ -2,8 +2,9 @@
 // - GET  /               home: grid of live streams
 // - GET  /watch/<name>   player page
 // - GET  /go-live        start-a-stream page (returns RTMP URL + stream key)
-// - GET  /api/streams    JSON list of currently-live streams
+// - GET  /api/streams    JSON list of currently-live streams and remote sessions
 // - POST /api/streams    claim a stream name, returns its secret key
+// - POST /api/session    register/refresh a remote session (directory mode; needs SESSION_TOKEN)
 // - POST /api/auth       MediaMTX external auth hook (localhost only)
 // - /hls/*               proxied to MediaMTX HLS
 import http from "node:http";
@@ -15,6 +16,7 @@ const PORT = process.env.PORT || 8080;
 const HLS_HOST = process.env.HLS_HOST || "127.0.0.1";
 const HLS_PORT = process.env.HLS_PORT || 8888;
 const MTX_API = process.env.MTX_API || "http://127.0.0.1:9997";
+const SESSION_TOKEN = process.env.SESSION_TOKEN || "";
 const ROOT = path.dirname(new URL(import.meta.url).pathname);
 const WEB_DIR = path.join(ROOT, "web");
 const DATA_DIR = path.join(ROOT, "data");
@@ -77,6 +79,32 @@ async function listLive() {
   }
 }
 
+// Remote sessions: a dronecast instance running on a laptop in the field can
+// announce its public URL here so this page lists it. Heartbeat every 60s;
+// entries expire 150s after the last heartbeat. In-memory only: on restart
+// they re-register within a minute.
+const sessions = new Map(); // url -> { url, label, at }
+function liveSessions() {
+  const now = Date.now();
+  for (const [u, s] of sessions) if (now - s.at > 150_000) sessions.delete(u);
+  return [...sessions.values()].map(({ url, label }) => ({ url, label }));
+}
+
+async function registerSession(req, res) {
+  if (!SESSION_TOKEN) return send(res, 404, { error: "session registry disabled" });
+  let body;
+  try { body = JSON.parse(await readBody(req)); } catch { return send(res, 400, { error: "bad json" }); }
+  if (String(body.token || "") !== SESSION_TOKEN) return send(res, 403, { error: "bad token" });
+  const u = String(body.url || "").slice(0, 200);
+  let parsed;
+  try { parsed = new URL(u); } catch { return send(res, 400, { error: "bad url" }); }
+  if (parsed.protocol !== "https:") return send(res, 400, { error: "url must be https" });
+  const base = parsed.origin;
+  const label = String(body.label || "").slice(0, 80) || base;
+  sessions.set(base, { url: base, label, at: Date.now() });
+  return send(res, 200, { ok: true });
+}
+
 async function createStream(req, res) {
   let body;
   try { body = JSON.parse(await readBody(req)); } catch { return send(res, 400, { error: "bad json" }); }
@@ -111,7 +139,8 @@ const server = http.createServer(async (req, res) => {
   const p = url.pathname;
 
   if (p === "/api/auth" && req.method === "POST") return handleAuth(req, res);
-  if (p === "/api/streams" && req.method === "GET") return send(res, 200, { streams: await listLive() });
+  if (p === "/api/session" && req.method === "POST") return registerSession(req, res);
+  if (p === "/api/streams" && req.method === "GET") return send(res, 200, { streams: await listLive(), sessions: liveSessions() });
   if (p === "/api/streams" && req.method === "POST") return createStream(req, res);
 
   if (p.startsWith("/hls/")) {

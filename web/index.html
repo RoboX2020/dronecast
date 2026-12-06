@@ -45,15 +45,25 @@
   const DRONE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="#7ee787" stroke-width="1.4"><circle cx="5" cy="5" r="2.6"/><circle cx="19" cy="5" r="2.6"/><circle cx="5" cy="19" r="2.6"/><circle cx="19" cy="19" r="2.6"/><path d="M7 7l3.4 3.4M17 7l-3.4 3.4M7 17l3.4-3.4M17 17l-3.4-3.4"/><rect x="10" y="10" width="4" height="4" rx="1"/></svg>';
   function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
   async function refresh() {
-    let streams = [];
-    try { streams = (await (await fetch("/api/streams", { cache: "no-store" })).json()).streams || []; } catch {}
-    grid.innerHTML = streams.map((s) => `
+    let streams = [], sessions = [];
+    try {
+      const data = await (await fetch("/api/streams", { cache: "no-store" })).json();
+      streams = data.streams || [];
+      sessions = data.sessions || [];
+    } catch {}
+    const sessionCards = sessions.map((s) => `
+      <a class="card" href="${esc(s.url)}">
+        <div class="thumb"><span class="pill">LIVE</span>${DRONE_SVG}</div>
+        <div class="meta"><div class="title">${esc(s.label)}</div><div class="name">field session - tap to open</div></div>
+      </a>`);
+    const streamCards = streams.map((s) => `
       <a class="card" href="${s.watchUrl}">
         <div class="thumb"><span class="pill">LIVE</span>${DRONE_SVG}</div>
         <div class="meta"><div class="title">${esc(s.title)}</div><div class="name">${esc(s.name)}</div></div>
-      </a>`).join("");
-    empty.hidden = streams.length > 0;
-    grid.hidden = streams.length === 0;
+      </a>`);
+    grid.innerHTML = sessionCards.concat(streamCards).join("");
+    empty.hidden = grid.innerHTML !== "";
+    grid.hidden = grid.innerHTML === "";
   }
   refresh();
   setInterval(refresh, 5000);
